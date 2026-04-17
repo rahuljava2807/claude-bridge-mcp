@@ -1,6 +1,6 @@
 {
   "name": "@rahulonramp2807/claude-bridge-mcp",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Pipes Claude Code session output into Claude Chat — no more copy-paste between tools",
   "type": "module",
   "bin": {

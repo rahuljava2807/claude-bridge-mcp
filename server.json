@@ -3,15 +3,15 @@
   "name": "io.github.rahuljava2807/claude-bridge-mcp",
   "description": "Pipes Claude Code session output into Claude Chat — no more copy-paste between tools",
   "repository": {
-    "url": "https://github.com/rahuljava2807/claude-bridge-mcp",
+    "url": "https://github.com/rahuljava2807/claude-code-bridge-mcp",
     "source": "github"
   },
-  "version": "2.1.1",
+  "version": "2.2.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@rahulonramp2807/claude-bridge-mcp",
-      "version": "2.1.1",
+      "version": "2.2.0",
       "runtime": "node",
       "transport": {
         "type": "stdio"

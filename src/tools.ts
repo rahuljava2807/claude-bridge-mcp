@@ -7,6 +7,7 @@ import {
 } from "./parser.js";
 import { drainWatch, isWatching, startWatch } from "./watcher.js";
 import { startAutoSync, writeContext } from "./context-writer.js";
+import { sendToSession } from "./session-writer.js";
 import {
   CREDENTIALS_PATH,
   driveSyncEnabled,
@@ -130,6 +131,30 @@ export const toolDefinitions = [
     },
   },
   {
+    name: "send_to_session",
+    description:
+      "Queue a prompt for a Claude Code session via ~/.claude/bridge-inbox/<session_id>.txt (cooperative dispatch). Overwrites any pending prompt for that session so the inbox always holds only the latest instruction. Also writes a human-readable receipt to ~/.claude/bridge-inbox/latest.md. Returns a setup_instruction string that the user pastes into their Claude Code terminal once per session; after that, Claude Code will check the inbox before each response, act on whatever is there, and delete it. If /remote-control is active on the target session, remote_control_url is included so the user can watch responses live. Use dry_run=true to preview without writing.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        session_id: {
+          type: "string",
+          description: "Target session UUID. Get from list_sessions.",
+        },
+        prompt: {
+          type: "string",
+          description: "The user message to inject into the session.",
+        },
+        dry_run: {
+          type: "boolean",
+          description: "If true, return what would be written without writing. Default false.",
+        },
+      },
+      required: ["session_id", "prompt"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "setup_drive_sync",
     description:
       "Authorize Google Drive upload for the bridge context. Opens a browser consent screen using OAuth credentials at ~/.claude/bridge-google-credentials.json, stores the refresh token at ~/.claude/bridge-google-token.json, then performs an initial upload of the current bridge context as a Google Doc named 'claude-bridge-context'. Requires GOOGLE_DRIVE_ENABLED=true in the server environment for auto-sync to actually push.",
@@ -174,6 +199,12 @@ export async function callTool(name: string, args: Record<string, unknown>): Pro
           args.session_id as string | undefined,
           typeof args.last_n === "number" ? args.last_n : undefined,
           typeof args.interval_seconds === "number" ? args.interval_seconds : undefined,
+        );
+      case "send_to_session":
+        return await handleSendToSession(
+          args.session_id as string,
+          args.prompt as string,
+          args.dry_run === undefined ? false : Boolean(args.dry_run),
         );
       case "setup_drive_sync":
         return await handleSetupDriveSync(
@@ -252,6 +283,17 @@ async function handleStartAutoSync(
     message: `Auto-sync started. Bridge context will refresh every ${status.interval_seconds}s.`,
     ...status,
   });
+}
+
+async function handleSendToSession(
+  sessionId: string,
+  prompt: string,
+  dryRun: boolean,
+): Promise<ToolResult> {
+  if (!sessionId) return errorResult("session_id is required.");
+  if (!prompt) return errorResult("prompt is required.");
+  const result = await sendToSession({ sessionId, prompt, dryRun });
+  return textResult(result);
 }
 
 async function handleSetupDriveSync(
