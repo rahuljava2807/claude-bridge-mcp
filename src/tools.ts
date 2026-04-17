@@ -7,6 +7,12 @@ import {
 } from "./parser.js";
 import { drainWatch, isWatching, startWatch } from "./watcher.js";
 import { startAutoSync, writeContext } from "./context-writer.js";
+import {
+  CREDENTIALS_PATH,
+  driveSyncEnabled,
+  runInteractiveAuthorization,
+  uploadToBridge,
+} from "./drive-sync.js";
 
 export interface ToolResult {
   content: Array<{ type: "text"; text: string }>;
@@ -123,6 +129,25 @@ export const toolDefinitions = [
       additionalProperties: false,
     },
   },
+  {
+    name: "setup_drive_sync",
+    description:
+      "Authorize Google Drive upload for the bridge context. Opens a browser consent screen using OAuth credentials at ~/.claude/bridge-google-credentials.json, stores the refresh token at ~/.claude/bridge-google-token.json, then performs an initial upload of the current bridge context as a Google Doc named 'claude-bridge-context'. Requires GOOGLE_DRIVE_ENABLED=true in the server environment for auto-sync to actually push.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        open_browser: {
+          type: "boolean",
+          description: "Auto-open the consent URL in the default browser (default true).",
+        },
+        timeout_seconds: {
+          type: "number",
+          description: "How long to wait for the consent redirect before giving up (default 300).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
 export async function callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
@@ -149,6 +174,11 @@ export async function callTool(name: string, args: Record<string, unknown>): Pro
           args.session_id as string | undefined,
           typeof args.last_n === "number" ? args.last_n : undefined,
           typeof args.interval_seconds === "number" ? args.interval_seconds : undefined,
+        );
+      case "setup_drive_sync":
+        return await handleSetupDriveSync(
+          args.open_browser === undefined ? true : Boolean(args.open_browser),
+          typeof args.timeout_seconds === "number" ? args.timeout_seconds : undefined,
         );
       default:
         return errorResult(`Unknown tool: ${name}`);
@@ -222,6 +252,44 @@ async function handleStartAutoSync(
     message: `Auto-sync started. Bridge context will refresh every ${status.interval_seconds}s.`,
     ...status,
   });
+}
+
+async function handleSetupDriveSync(
+  openBrowser: boolean,
+  timeoutSeconds: number | undefined,
+): Promise<ToolResult> {
+  const authz = await runInteractiveAuthorization({
+    openBrowser,
+    timeoutMs: timeoutSeconds ? timeoutSeconds * 1000 : undefined,
+  });
+
+  // Force an initial upload so the setup call is verifiable end-to-end, even if
+  // GOOGLE_DRIVE_ENABLED is unset. The ongoing auto-sync still respects the env var.
+  try {
+    const { readFile } = await import("node:fs/promises");
+    const { writeContext, BRIDGE_CONTEXT_PATHS } = await import("./context-writer.js");
+    await writeContext({});
+    const md = await readFile(BRIDGE_CONTEXT_PATHS[0], "utf8");
+    const direct = await uploadToBridge(md);
+    return textResult({
+      authorized: authz.authorized,
+      message: authz.message,
+      drive: { uploaded: true, url: direct.url, file_id: direct.file_id, created: direct.created },
+      credentials_path: CREDENTIALS_PATH,
+      drive_sync_enabled_env: driveSyncEnabled(),
+      hint: driveSyncEnabled()
+        ? undefined
+        : "Set GOOGLE_DRIVE_ENABLED=true in the server environment so the auto-sync loop also pushes to Drive.",
+    });
+  } catch (err) {
+    return textResult({
+      authorized: authz.authorized,
+      message: authz.message,
+      initial_upload_error: err instanceof Error ? err.message : String(err),
+      credentials_path: CREDENTIALS_PATH,
+      drive_sync_enabled_env: driveSyncEnabled(),
+    });
+  }
 }
 
 async function handleWatchSession(sessionId: string): Promise<ToolResult> {

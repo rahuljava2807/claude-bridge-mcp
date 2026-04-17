@@ -6,12 +6,12 @@
     "url": "https://github.com/rahuljava2807/claude-bridge-mcp",
     "source": "github"
   },
-  "version": "2.0.0",
+  "version": "2.1.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@rahulonramp2807/claude-bridge-mcp",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "runtime": "node",
       "transport": {
         "type": "stdio"

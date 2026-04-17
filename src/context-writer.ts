@@ -8,6 +8,7 @@ import {
   type SessionMessage,
   type SessionSummary,
 } from "./parser.js";
+import { driveSyncEnabled, uploadToBridgeSafe } from "./drive-sync.js";
 
 export const BRIDGE_CONTEXT_PATHS = [
   join(homedir(), ".claude", "bridge-context.md"),
@@ -20,6 +21,13 @@ export interface WriteContextResult {
   message_count: number;
   last_updated: string;
   paths: string[];
+  drive?: {
+    enabled: boolean;
+    uploaded: boolean;
+    url?: string;
+    file_id?: string;
+    error?: string;
+  };
 }
 
 export interface AutoSyncStatus {
@@ -122,12 +130,27 @@ export async function writeContext(
     throw new Error(`Failed to write bridge context to any of: ${BRIDGE_CONTEXT_PATHS.join(", ")}`);
   }
 
+  const driveResult = await uploadToBridgeSafe(markdown);
+  const drive: WriteContextResult["drive"] = "skipped" in driveResult
+    ? {
+        enabled: driveSyncEnabled(),
+        uploaded: false,
+        error: driveSyncEnabled() ? driveResult.reason : undefined,
+      }
+    : {
+        enabled: true,
+        uploaded: true,
+        url: driveResult.url,
+        file_id: driveResult.file_id,
+      };
+
   return {
     session_id: summary.session_id,
     project_path: summary.project_path,
     message_count: recent.length,
     last_updated: updatedAt,
     paths: writtenPaths,
+    drive,
   };
 }
 

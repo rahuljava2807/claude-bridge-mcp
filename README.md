@@ -16,6 +16,7 @@
 - **`watch_session`** — poll a session file every 2 seconds and drain new messages on demand.
 - **`write_context`** _(v2)_ — snapshot the last N messages into `~/.claude/bridge-context.md` and `~/Documents/claude-bridge-context.md` as clean markdown.
 - **`start_auto_sync`** _(v2)_ — keep that markdown snapshot live: rewrites both files every 30 seconds (configurable) so a synced folder stays current without manual calls.
+- **`setup_drive_sync`** _(v2.1)_ — authorize direct Google Drive upload. Each sync tick then upserts a Google Doc named `claude-bridge-context` via the Drive API — no Drive desktop client required.
 
 ## What's new in v2 — Google Drive bridge
 
@@ -34,6 +35,40 @@ No more copy-paste, and it works inside Projects too.
 2. Add this MCP server to Claude Desktop, Claude Code, or any MCP client.
 3. In that client, call `start_auto_sync` once — it returns immediately and keeps the markdown fresh in the background.
 4. In a Claude Project, add Google Drive as a source and point it at `claude-bridge-context.md`. Ask Projects Claude what Claude Code is up to — it reads the live file.
+
+## What's new in v2.1 — Direct Drive API upload
+
+v2 relied on the Google Drive desktop client to sync `~/Documents/claude-bridge-context.md` up to Drive. v2.1 removes that dependency: the MCP server now talks to the Drive API itself and upserts a Google Doc named `claude-bridge-context` every sync tick.
+
+**Setup (one time):**
+
+1. Create OAuth credentials in Google Cloud Console:
+   - Go to [console.cloud.google.com](https://console.cloud.google.com), create a project (or use an existing one).
+   - Enable the **Google Drive API** for the project.
+   - Under **APIs & Services → Credentials**, create an **OAuth client ID** of type **Desktop app**.
+   - Download the client JSON and save it to `~/.claude/bridge-google-credentials.json`.
+2. Enable the Drive sync and (re)start the MCP server with `GOOGLE_DRIVE_ENABLED=true` in its environment. In Claude Desktop's `claude_desktop_config.json`:
+
+   ```json
+   {
+     "mcpServers": {
+       "claude-bridge": {
+         "command": "node",
+         "args": ["/absolute/path/to/claude-code-bridge-mcp/dist/index.js"],
+         "env": { "GOOGLE_DRIVE_ENABLED": "true" }
+       }
+     }
+   }
+   ```
+3. Call the `setup_drive_sync` tool from any connected client. It opens a browser tab for Google consent, saves the refresh token to `~/.claude/bridge-google-token.json`, and performs an initial upload. The response includes the Doc URL.
+4. Call `start_auto_sync`. From now on, every tick writes the local markdown **and** pushes the same content to the Google Doc. The refresh token is reused silently on future server restarts.
+
+**What the user sees:**
+
+- A single Google Doc in Drive root named `claude-bridge-context`, live-updated every 30s with the most recent Claude Code session output.
+- Add it as a source to any Claude Project, or open it directly — no Drive desktop client, no copy-paste.
+
+**Opting out:** Omit `GOOGLE_DRIVE_ENABLED` (or set it to anything other than `true`) and the server behaves exactly like v2 — local markdown only, no Drive calls.
 
 ## Installation
 

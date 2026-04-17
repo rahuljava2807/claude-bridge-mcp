@@ -12,7 +12,7 @@ import { stopAutoSync } from "./context-writer.js";
 const server = new Server(
   {
     name: "claude-bridge-mcp",
-    version: "2.0.0",
+    version: "2.1.0",
   },
   {
     capabilities: {

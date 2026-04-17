@@ -1,6 +1,6 @@
 {
   "name": "@rahulonramp2807/claude-bridge-mcp",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Pipes Claude Code session output into Claude Chat — no more copy-paste between tools",
   "type": "module",
   "bin": {
@@ -35,7 +35,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.4",
-    "chokidar": "^4.0.1"
+    "chokidar": "^4.0.1",
+    "googleapis": "^171.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
