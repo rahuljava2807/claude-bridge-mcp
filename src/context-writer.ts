@@ -10,9 +10,29 @@ import {
 } from "./parser.js";
 import { driveSyncEnabled, uploadToBridgeSafe } from "./drive-sync.js";
 
-export const BRIDGE_CONTEXT_PATHS = [
-  join(homedir(), ".claude", "bridge-context.md"),
-  join(homedir(), "Documents", "claude-bridge-context.md"),
+export interface BridgeContextTarget {
+  path: string;
+  // When false, we do not mkdir the parent — writeFile will ENOENT and skip
+  // silently. Used for the Drive-for-Desktop mount point, since creating the
+  // phantom directory structure would litter ~/Library on machines that don't
+  // have Drive for Desktop installed.
+  ensureDir: boolean;
+}
+
+export const BRIDGE_CONTEXT_PATHS: BridgeContextTarget[] = [
+  { path: join(homedir(), ".claude", "bridge-context.md"), ensureDir: true },
+  { path: join(homedir(), "Documents", "claude-bridge-context.md"), ensureDir: true },
+  {
+    path: join(
+      homedir(),
+      "Library",
+      "CloudStorage",
+      "GoogleDrive-rahul.java@gmail.com",
+      "My Drive",
+      "claude-bridge-context.md",
+    ),
+    ensureDir: false,
+  },
 ];
 
 export interface WriteContextResult {
@@ -115,19 +135,24 @@ export async function writeContext(
   const markdown = buildMarkdown(summary, recent, updatedAt);
 
   const writtenPaths: string[] = [];
-  for (const path of BRIDGE_CONTEXT_PATHS) {
+  for (const target of BRIDGE_CONTEXT_PATHS) {
     try {
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, markdown, "utf8");
-      writtenPaths.push(path);
+      if (target.ensureDir) {
+        await mkdir(dirname(target.path), { recursive: true });
+      }
+      await writeFile(target.path, markdown, "utf8");
+      writtenPaths.push(target.path);
     } catch {
-      // Destination may not exist (e.g. no ~/Documents). Keep going —
-      // as long as one path succeeded we still consider the call useful.
+      // Destination may not exist (e.g. no ~/Documents, Drive for Desktop not
+      // mounted). Keep going — as long as one path succeeded we still consider
+      // the call useful.
     }
   }
 
   if (writtenPaths.length === 0) {
-    throw new Error(`Failed to write bridge context to any of: ${BRIDGE_CONTEXT_PATHS.join(", ")}`);
+    throw new Error(
+      `Failed to write bridge context to any of: ${BRIDGE_CONTEXT_PATHS.map((t) => t.path).join(", ")}`,
+    );
   }
 
   const driveResult = await uploadToBridgeSafe(markdown);

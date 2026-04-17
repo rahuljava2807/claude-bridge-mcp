@@ -269,7 +269,7 @@ async function handleSetupDriveSync(
     const { readFile } = await import("node:fs/promises");
     const { writeContext, BRIDGE_CONTEXT_PATHS } = await import("./context-writer.js");
     await writeContext({});
-    const md = await readFile(BRIDGE_CONTEXT_PATHS[0], "utf8");
+    const md = await readFile(BRIDGE_CONTEXT_PATHS[0].path, "utf8");
     const direct = await uploadToBridge(md);
     return textResult({
       authorized: authz.authorized,
