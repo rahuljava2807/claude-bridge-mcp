@@ -7,11 +7,12 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { callTool, toolDefinitions } from "./tools.js";
 import { closeAllWatchers } from "./watcher.js";
+import { stopAutoSync } from "./context-writer.js";
 
 const server = new Server(
   {
     name: "claude-bridge-mcp",
-    version: "0.1.0",
+    version: "2.0.0",
   },
   {
     capabilities: {
@@ -37,16 +38,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  process.on("SIGINT", async () => {
+  const shutdown = async () => {
+    stopAutoSync();
     await closeAllWatchers();
     await server.close();
     process.exit(0);
-  });
-  process.on("SIGTERM", async () => {
-    await closeAllWatchers();
-    await server.close();
-    process.exit(0);
-  });
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
 
 main().catch((err) => {

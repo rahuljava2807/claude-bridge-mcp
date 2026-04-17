@@ -1,12 +1,12 @@
-# claude-bridge-mcp
+# claude-code-bridge-mcp
 
-[![npm version](https://img.shields.io/npm/v/claude-bridge-mcp.svg)](https://www.npmjs.com/package/claude-bridge-mcp)
+[![npm version](https://img.shields.io/npm/v/claude-code-bridge-mcp.svg)](https://www.npmjs.com/package/claude-code-bridge-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](https://nodejs.org)
 
 > MCP server that pipes Claude Code session output directly into Claude Chat — no more copy-paste between tools.
 
-`claude-bridge-mcp` is a Model Context Protocol (MCP) server that reads Claude Code's local session logs from `~/.claude/projects/<project-hash>/` and exposes them as tools to any MCP-compatible client (Claude Desktop, Claude Chat, Cursor, etc.). Run Claude Code in your terminal and pull its latest output into Claude Chat with a single tool call.
+`claude-code-bridge-mcp` is a Model Context Protocol (MCP) server that reads Claude Code's local session logs from `~/.claude/projects/<project-hash>/` and exposes them as tools to any MCP-compatible client (Claude Desktop, Claude Chat, Cursor, etc.). Run Claude Code in your terminal and pull its latest output into Claude Chat with a single tool call.
 
 ## Features
 
@@ -14,12 +14,32 @@
 - **`list_sessions`** — enumerate all local sessions with project path, message count, and timestamps.
 - **`get_session_context`** — fetch the last N messages from a session for context injection.
 - **`watch_session`** — poll a session file every 2 seconds and drain new messages on demand.
+- **`write_context`** _(v2)_ — snapshot the last N messages into `~/.claude/bridge-context.md` and `~/Documents/claude-bridge-context.md` as clean markdown.
+- **`start_auto_sync`** _(v2)_ — keep that markdown snapshot live: rewrites both files every 30 seconds (configurable) so a synced folder stays current without manual calls.
+
+## What's new in v2 — Google Drive bridge
+
+Claude **Projects** can't talk to an MCP server directly, but it *can* read files from a connected Google Drive. v2 closes that loop:
+
+```
+Claude Code → claude-bridge-mcp.write_context → ~/Documents/claude-bridge-context.md
+             → Google Drive sync → Projects Claude reads via Drive connector
+```
+
+No more copy-paste, and it works inside Projects too.
+
+**Workflow:**
+
+1. Make `~/Documents` (or any subfolder holding `claude-bridge-context.md`) part of your Google Drive sync.
+2. Add this MCP server to Claude Desktop, Claude Code, or any MCP client.
+3. In that client, call `start_auto_sync` once — it returns immediately and keeps the markdown fresh in the background.
+4. In a Claude Project, add Google Drive as a source and point it at `claude-bridge-context.md`. Ask Projects Claude what Claude Code is up to — it reads the live file.
 
 ## Installation
 
 ```bash
-git clone https://github.com/rahuldeshmukh/claude-bridge-mcp.git
-cd claude-bridge-mcp
+git clone https://github.com/rahuljava2807/claude-code-bridge-mcp.git
+cd claude-code-bridge-mcp
 npm install
 npm run build
 ```
@@ -36,7 +56,7 @@ Edit `claude_desktop_config.json`:
   "mcpServers": {
     "claude-bridge": {
       "command": "node",
-      "args": ["/absolute/path/to/claude-bridge-mcp/dist/index.js"]
+      "args": ["/absolute/path/to/claude-code-bridge-mcp/dist/index.js"]
     }
   }
 }

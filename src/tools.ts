@@ -6,6 +6,7 @@ import {
   type SessionMessage,
 } from "./parser.js";
 import { drainWatch, isWatching, startWatch } from "./watcher.js";
+import { startAutoSync, writeContext } from "./context-writer.js";
 
 export interface ToolResult {
   content: Array<{ type: "text"; text: string }>;
@@ -80,6 +81,48 @@ export const toolDefinitions = [
       additionalProperties: false,
     },
   },
+  {
+    name: "write_context",
+    description:
+      "Write the last N messages of a Claude Code session to ~/.claude/bridge-context.md and ~/Documents/claude-bridge-context.md as formatted markdown. If session_id is omitted, uses the most recently updated session. Designed to pair with a Google Drive-synced ~/Documents so Projects Claude can read live Claude Code output via its Drive connector.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        session_id: {
+          type: "string",
+          description: "Optional session id. Defaults to the most recently modified session.",
+        },
+        last_n: {
+          type: "number",
+          description: "Number of most recent messages to include (default 20).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "start_auto_sync",
+    description:
+      "Start a background loop that rewrites ~/.claude/bridge-context.md and ~/Documents/claude-bridge-context.md every N seconds (default 30) with the latest session output. Call again to restart with new options. The loop runs inside this MCP server process and stops when the server exits.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        session_id: {
+          type: "string",
+          description: "Optional session id to pin. Defaults to whichever session is most recent at each tick.",
+        },
+        last_n: {
+          type: "number",
+          description: "Number of most recent messages to include each tick (default 20).",
+        },
+        interval_seconds: {
+          type: "number",
+          description: "Polling interval in seconds (default 30, minimum 5).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
 export async function callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
@@ -96,6 +139,17 @@ export async function callTool(name: string, args: Record<string, unknown>): Pro
         );
       case "watch_session":
         return await handleWatchSession(args.session_id as string);
+      case "write_context":
+        return await handleWriteContext(
+          args.session_id as string | undefined,
+          typeof args.last_n === "number" ? args.last_n : undefined,
+        );
+      case "start_auto_sync":
+        return await handleStartAutoSync(
+          args.session_id as string | undefined,
+          typeof args.last_n === "number" ? args.last_n : undefined,
+          typeof args.interval_seconds === "number" ? args.interval_seconds : undefined,
+        );
       default:
         return errorResult(`Unknown tool: ${name}`);
     }
@@ -147,6 +201,26 @@ async function getSessionContext(sessionId: string, lastN: number): Promise<Tool
       timestamp: m.timestamp,
       content: m.content,
     })),
+  });
+}
+
+async function handleWriteContext(
+  sessionId: string | undefined,
+  lastN: number | undefined,
+): Promise<ToolResult> {
+  const result = await writeContext({ sessionId, lastN });
+  return textResult(result);
+}
+
+async function handleStartAutoSync(
+  sessionId: string | undefined,
+  lastN: number | undefined,
+  intervalSeconds: number | undefined,
+): Promise<ToolResult> {
+  const status = await startAutoSync({ sessionId, lastN, intervalSeconds });
+  return textResult({
+    message: `Auto-sync started. Bridge context will refresh every ${status.interval_seconds}s.`,
+    ...status,
   });
 }
 

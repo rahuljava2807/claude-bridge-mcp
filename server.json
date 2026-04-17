@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rahuljava2807/claude-bridge-mcp",
+  "description": "Pipes Claude Code session output into Claude Chat — no more copy-paste between tools",
+  "repository": {
+    "url": "https://github.com/rahuljava2807/claude-bridge-mcp",
+    "source": "github"
+  },
+  "version": "2.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@rahulonramp2807/claude-bridge-mcp",
+      "version": "2.0.0",
+      "runtime": "node",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
